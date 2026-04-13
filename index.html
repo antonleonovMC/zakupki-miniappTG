@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Master Coffee Procurement</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --main-color: #297b89;
+            --bg-color: #f4f4f7;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-secondary: #707579;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 15px;
+            color: var(--text-main);
+            -webkit-user-select: none;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .logo { height: 35px; }
+        
+        select {
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            background: var(--card-bg);
+            font-size: 14px;
+            outline: none;
+        }
+
+        /* Status Grid (3x2) */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .status-card {
+            background: var(--card-bg);
+            padding: 12px 5px;
+            border-radius: 15px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 600;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: 0.2s;
+        }
+        .status-card.active {
+            border-color: var(--main-color);
+            background: #eef7f8;
+        }
+        .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-bottom: 5px;
+        }
+
+        /* Search */
+        .search-bar {
+            width: 100%;
+            padding: 12px 15px;
+            border-radius: 12px;
+            border: none;
+            box-sizing: border-box;
+            margin-bottom: 20px;
+            background: #e9e9eb;
+            font-size: 16px;
+            outline: none;
+        }
+
+        /* Order Cards */
+        .order-card {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 18px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            position: relative;
+        }
+        .order-card h3 { margin: 0 0 5px 0; font-size: 16px; color: var(--main-color); }
+        .order-card p { margin: 2px 0; font-size: 13px; color: var(--text-secondary); }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 10px;
+            text-transform: uppercase;
+            font-weight: bold;
+            margin-top: 8px;
+        }
+
+        /* Modal View */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--card-bg);
+            z-index: 1000;
+            overflow-y: auto;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .modal-header { display: flex; align-items: center; margin-bottom: 20px; }
+        .btn-back { 
+            background: none; border: none; font-size: 24px; color: var(--main-color); 
+            margin-right: 15px; cursor: pointer;
+        }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: #fafafa; border-radius: 10px; overflow: hidden; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; font-size: 14px; }
+        th { background: #f0f0f0; color: #555; }
+
+        .loader { text-align: center; padding: 50px; color: var(--text-secondary); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <img src="https://mastercoffee.kz/catalog/public/images/croppednewlogo.svg" class="logo">
+        <select id="warehouseFilter" onchange="renderData()">
+            <option value="Все склады">Все склады</option>
+            <option value="УК">УК</option>
+            <option value="Астаны">Астаны</option>
+            <option value="Алматы">Алматы</option>
+            <option value="Склад С341/6">Склад С341/6</option>
+            <option value="Обжарочный Цех">Обжарочный Цех</option>
+        </select>
+    </div>
+
+    <div class="status-grid">
+        <div class="status-card" id="st-Принят" onclick="toggleStatus('Принят')"><span class="dot" style="background:green"></span><br>Принят</div>
+        <div class="status-card" id="st-В работе" onclick="toggleStatus('В работе')"><span class="dot" style="background:green"></span><br>В работе</div>
+        <div class="status-card" id="st-Оплачен" onclick="toggleStatus('Оплачен')"><span class="dot" style="background:green"></span><br>Оплачен</div>
+        <div class="status-card" id="st-В пути" onclick="toggleStatus('В пути')"><span class="dot" style="background:blue"></span><br>В пути</div>
+        <div class="status-card" id="st-Таможня" onclick="toggleStatus('Таможня')"><span class="dot" style="background:#888"></span><br>Таможня</div>
+        <div class="status-card" id="st-Доставлен" onclick="toggleStatus('Доставлен')"><span class="dot" style="background:#888"></span><br>Доставлен</div>
+    </div>
+
+    <input type="text" id="searchInput" class="search-bar" placeholder="Поиск товара или поставщика..." oninput="renderData()">
+
+    <div id="content">
+        <div class="loader">Загрузка данных из таблицы...</div>
+    </div>
+
+    <div id="modal" class="modal">
+        <div class="modal-header">
+            <button class="btn-back" onclick="closeModal()">←</button>
+            <h2 id="modalTitle" style="margin:0; font-size: 20px;">Детали заказа</h2>
+        </div>
+        <div id="modalBody"></div>
+        <button onclick="closeModal()" style="width:100%; padding:15px; background:var(--main-color); color:white; border:none; border-radius:12px; margin-top:30px; font-weight:bold;">ЗАКРЫТЬ</button>
+    </div>
+
+    <script>
+        // !!! ЗАМЕНИТЕ ЭТУ ССЫЛКУ НА ВАШУ ИЗ GOOGLE APPS SCRIPT !!!
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbygb7uwLuFJOTBcfD-xM3-2yv7K8eCtbgtjlV-d9E4wXGBK3eHgb0RuijQFFzM5S6I/exec';
+
+        let allOrders = [];
+        let activeStatus = null;
+
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Развернуть на весь экран
+
+        async function fetchData() {
+            try {
+                const response = await fetch(APPS_SCRIPT_URL);
+                allOrders = await response.json();
+                renderData();
+            } catch (e) {
+                document.getElementById('content').innerHTML = '<div class="loader">Ошибка загрузки. Проверьте ссылку в коде.</div>';
